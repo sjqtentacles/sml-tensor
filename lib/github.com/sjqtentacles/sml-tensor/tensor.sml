@@ -321,8 +321,8 @@ struct
                else raise Shape "einsum: operand count mismatch"
       val inLabels = List.map explode inSpecs
       val outLabels = explode rhsStr
-      val () = if List.all (List.all Char.isAlpha) (outLabels :: inLabels) then ()
-               else raise Shape "einsum: index is not a letter"
+      val () = if List.all (List.all Char.isAlphaNum) (outLabels :: inLabels) then ()
+               else raise Shape "einsum: index is not a letter or digit"
       val () = if length (nub outLabels) = length outLabels then ()
                else raise Shape "einsum: repeated output index"
       val pairs = ListPair.zip (inLabels, tensors)

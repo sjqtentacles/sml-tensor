@@ -75,7 +75,7 @@ sizes must be equal or one of them must be 1 (which is stretched). `matmul`
 accepts `2-D*2-D`, `1-D*2-D`, `2-D*1-D` and `1-D*1-D` (the last yields a
 scalar). `einsum` sums repeated indices that do not appear in the output, so it
 expresses transpose, trace, dot, outer product, matmul, and axis sums uniformly.
-Indices must be ASCII letters, and none may be repeated in the output. Maxima and
+Indices must be ASCII letters or digits, and none may be repeated in the output. Maxima and
 minima skip NaN elements.
 
 ## Example
@@ -160,14 +160,14 @@ examples/
   demo.sml      matmul / reductions / broadcasting / einsum walkthrough
 test/
   harness.sml   shared assertion harness
-  test.sml      NumPy-derived golden vectors (116 checks)
+  test.sml      NumPy-derived golden vectors (120 checks)
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
 
 ## Tests
 
-116 deterministic checks: NumPy-derived golden values for matmul (square and
+120 deterministic checks: NumPy-derived golden values for matmul (square and
 non-square, matrix/vector), transpose and 3-D permute, broadcasting (row and
 column stretch), whole-tensor and per-axis reductions, `dot`/`normFro`, and
 `einsum` (matmul, transpose, trace, dot, outer, row-sum), plus shape-error

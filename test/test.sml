@@ -228,7 +228,12 @@ struct
                  (fn () => T.einsum "i->ii" [v3])
       val () = checkShapeError "einsum repeated output index, two inputs"
                  (fn () => T.einsum "ij,jk->iki" [m1, m2])
-      val () = checkShapeError "einsum digit index" (fn () => T.einsum "1,1->" [v3, v3])
+      val () = checkTensor "einsum digit index" ([], [14.0], T.einsum "1,1->" [v3, v3])
+      val () = checkTensor "einsum digit matmul"
+                 ([2,2], [19.0,22.0,43.0,50.0], T.einsum "12,23->13" [m1, m2])
+      (* NumPy's ellipsis is not supported; it must not be read as an index *)
+      val () = checkShapeError "einsum '.' index"
+                 (fn () => T.einsum "...->" [T.zeros [2,2,2]])
       val () = checkShapeError "einsum '-' index" (fn () => T.einsum "-->" [v3])
       val () = checkTensor "einsum upper-case index" ([3], [1.0,2.0,3.0], T.einsum "I->I" [v3])
 

@@ -121,7 +121,7 @@ sig
      "ij,jk->ik" (matmul), "ij->ji" (transpose), "ii->" (trace),
      "i,i->" (dot), "ij->" (sum all). Repeated indices not present in the
      output are summed. Spaces are ignored. Raises Shape if an index is not an
-     ASCII letter or is repeated in the output. *)
+     ASCII letter or digit, or is repeated in the output. *)
   val einsum : string -> t list -> t
 
   (* ---- comparison & formatting ---- *)
