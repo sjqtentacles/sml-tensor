@@ -40,6 +40,10 @@ struct
     (checkShape (name ^ " [shape]") (eshape, t);
      checkData (name ^ " [data]") (edata, t))
 
+  (* raises Shape specifically, not Size, Overflow or Subscript *)
+  fun checkShapeError name f =
+    check name ((ignore (f ()); false) handle T.Shape _ => true | _ => false)
+
   fun runAll () =
     let
       (* ---------- construction & introspection ---------- *)
@@ -62,6 +66,29 @@ struct
                  (fn () => T.fromRows [[1.0,2.0],[3.0]])
       val () = checkRaises "fromList wrong size raises"
                  (fn () => T.fromList [2,2] [1.0,2.0,3.0])
+
+      (* ---------- invalid shapes ---------- *)
+      val () = section "invalid shapes"
+      val () = checkShapeError "fromList negative dims"
+                 (fn () => T.fromList [~2,~3] [1.0,2.0,3.0,4.0,5.0,6.0])
+      val () = checkShapeError "fromArray negative dims"
+                 (fn () => T.fromArray [~1,~2] (Array.fromList [1.0,2.0]))
+      val () = checkShapeError "fill negative dim" (fn () => T.fill [~1] 0.0)
+      val () = checkShapeError "zeros negative with zero dim" (fn () => T.zeros [0,~1])
+      val () = checkShapeError "reshape negative dims"
+                 (fn () => T.reshape [~2,~3] a23)
+      val () = checkShapeError "broadcastTo negative dims"
+                 (fn () => T.broadcastTo [~2,~2] (T.scalar 1.0))
+      val () = checkShapeError "zeros 2^32 elements" (fn () => T.zeros [65536,65536])
+      val () = checkShapeError "zeros 2^31 elements" (fn () => T.zeros [65536,32768])
+      val () = checkShapeError "zeros oversized with trailing 0"
+                 (fn () => T.zeros [65536,65536,0])
+      val () = checkShapeError "zeros oversized with leading 0"
+                 (fn () => T.zeros [0,65536,65536])
+      val () = checkShapeError "matmul result too large"
+                 (fn () => T.matmul (T.zeros [65536,0]) (T.zeros [0,65536]))
+      val () = checkTensor "empty tensor still allowed" ([2,0,3], [], T.zeros [2,0,3])
+      val () = checkShape "largest dim with a 0" ([2147483647,0], T.zeros [2147483647,0])
 
       (* ---------- shape transforms ---------- *)
       val () = section "shape transforms"
@@ -116,6 +143,20 @@ struct
       val () = checkReal "minAll" (1.0, T.minAll a23)
       val () = checkReal "meanAll" (3.5, T.meanAll a23)
       val () = checkInt  "argmaxAll" (5, T.argmaxAll a23)
+
+      (* ---------- NaN is skipped by every max/min ---------- *)
+      val () = section "NaN in max/min"
+      val nan = 0.0 / 0.0
+      val n1 = T.fromList [2] [nan, 1.0]
+      val () = checkInt  "argmaxAll skips leading NaN" (1, T.argmaxAll n1)
+      val () = checkReal "maxAll skips NaN" (1.0, T.maxAll n1)
+      val () = checkReal "minAll skips NaN" (1.0, T.minAll n1)
+      val () = checkReal "maxAxis skips NaN" (1.0, T.sub (T.maxAxis 0 n1) [])
+      val n2 = T.fromList [6] [nan, 1.0, nan, 3.0, nan, 3.0]
+      val () = checkInt  "argmaxAll first maximum among NaNs" (3, T.argmaxAll n2)
+      val () = checkInt  "argmaxAll trailing NaN" (0, T.argmaxAll (T.fromList [2] [1.0, nan]))
+      val () = checkInt  "argmaxAll all NaN" (0, T.argmaxAll (T.fromList [2] [nan, nan]))
+      val () = checkBool "maxAll all NaN" (true, Real.isNan (T.maxAll (T.fromList [2] [nan, nan])))
 
       (* ---------- reductions along an axis ---------- *)
       val () = section "reductions (axis)"
@@ -181,6 +222,20 @@ struct
                  ([2], [6.0,15.0], T.einsum "ij->i" [a23])
       val () = checkRaises "einsum bad spec raises"
                  (fn () => T.einsum "ij,jk" [m1, m2])
+
+      val v3 = T.fromList [3] [1.0,2.0,3.0]
+      val () = checkShapeError "einsum repeated output index"
+                 (fn () => T.einsum "i->ii" [v3])
+      val () = checkShapeError "einsum repeated output index, two inputs"
+                 (fn () => T.einsum "ij,jk->iki" [m1, m2])
+      val () = checkTensor "einsum digit index" ([], [14.0], T.einsum "1,1->" [v3, v3])
+      val () = checkTensor "einsum digit matmul"
+                 ([2,2], [19.0,22.0,43.0,50.0], T.einsum "12,23->13" [m1, m2])
+      (* NumPy's ellipsis is not supported; it must not be read as an index *)
+      val () = checkShapeError "einsum '.' index"
+                 (fn () => T.einsum "...->" [T.zeros [2,2,2]])
+      val () = checkShapeError "einsum '-' index" (fn () => T.einsum "-->" [v3])
+      val () = checkTensor "einsum upper-case index" ([3], [1.0,2.0,3.0], T.einsum "I->I" [v3])
 
       (* ---------- fmtReal formatting (byte-stable) ---------- *)
       val () = section "fmtReal"
